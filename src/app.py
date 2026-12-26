@@ -438,11 +438,10 @@ def _display_names(labels: pd.Series) -> pd.Series:
     return labels.str[:1].str.upper() + labels.str[1:]
 
 
-def _bars(frame: pd.DataFrame, label_col: str, label_title: str):
+def _bars(frame: pd.DataFrame, label_col: str, label_title: str, colors: list[str]):
     """Ranked bars: name, bar, amount, and share of the total down the right edge.
 
-    Every bar is one colour. Length already ranks them and the name is beside
-    each, so a colour per category would add nothing to read.
+    Each bar wears its donut colour, so a category looks the same in both views.
     """
     ink = _theme_color("textColor")
     frame = frame.assign(name=_display_names(frame[label_col]))
@@ -470,9 +469,12 @@ def _bars(frame: pd.DataFrame, label_col: str, label_title: str):
             nice=False,
         ),
     )
-    bars = base.mark_bar(
-        cornerRadiusEnd=4, height=14, color=_theme_color("primaryColor")
-    ).encode(x=x)
+    bars = base.mark_bar(cornerRadiusEnd=4, height=14).encode(
+        x=x,
+        color=alt.Color(
+            "name:N", scale=alt.Scale(domain=frame["name"].tolist(), range=colors), legend=None
+        ),
+    )
     amounts = base.mark_text(align="left", dx=8, fontSize=13, color=ink).encode(
         x=x, text=alt.Text("amount:Q", format="$,.2f")
     )
@@ -501,7 +503,7 @@ def _chart_block(
         return
     st.caption(f"\\${totals.sum():,.2f} total")
     frame = _chart_frame(totals, label_col)
-    bars = _bars(frame, label_col, label_title)
+    bars = _bars(frame, label_col, label_title, colors)
     if not SHOW_DONUT:
         st.altair_chart(bars, width="stretch")
         return
