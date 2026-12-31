@@ -7,11 +7,11 @@ never uploaded anywhere.
 
 ## Supported banks and cards
 
-| Institution | Account type | Notes |
-| --- | --- | --- |
-| Chase | Checking | |
-| Capital One | Credit card | Includes Discover cards moved to Capital One |
-| American Express | Credit card | Use the detailed CSV export |
+| Institution | Notes |
+| --- | --- |
+| Chase | |
+| Capital One | Includes Discover cards moved to Capital One |
+| American Express | Use the detailed CSV export |
 
 ## How to use it
 
