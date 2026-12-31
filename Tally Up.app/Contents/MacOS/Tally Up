@@ -1,0 +1,4 @@
+#!/bin/bash
+# What runs when Tally Up is double-clicked: open the launcher in Terminal, where
+# it can ask about updates and where closing the window stops the app.
+exec open -a Terminal "$(dirname "$0")/../Resources/Tally Up.command"

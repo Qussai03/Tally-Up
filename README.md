@@ -40,11 +40,11 @@ their category, and card purchases count on the day you swipe.
    git clone https://github.com/Qussai03/My-Financial-Tracker.git ~/"Financial Tracker" && open ~/"Financial Tracker"
    ```
 
-3. In the folder that opens, double-click **Start Financial Tracker**. The first start takes a
+3. In the folder that opens, double-click **Tally Up**. The first start takes a
    minute or two to set up, then the app opens in your browser. Keep the Terminal window open
    while you use it; close it to stop the app.
 
-From then on, double-click **Start Financial Tracker** whenever you want to use the app.
+From then on, double-click **Tally Up** whenever you want to use the app.
 **Updates:** when a new version is out, it shows what's new and asks before installing it.
 Updates never touch your statements, tags or settings.
 

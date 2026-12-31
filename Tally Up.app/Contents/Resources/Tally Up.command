@@ -1,12 +1,13 @@
 #!/bin/bash
-# Double-click this file in Finder to start Financial Tracker.
+# Tally Up's launcher. Tally Up.app opens this in Terminal when it's double-clicked.
 #
 # Each time, it offers any update published on GitHub, installs what the app
 # needs (only the first time, or when an update needs something new), and opens
 # the app in your browser. Your statements, tags and settings are never part of
 # an update, so updating can't touch them. Close this window to stop the app.
 
-cd "$(dirname "$0")" || exit 1
+# This file sits in Tally Up.app/Contents/Resources; the project folder holds the app.
+cd "$(dirname "$0")/../../.." || exit 1
 
 fail() {
     echo
@@ -72,8 +73,8 @@ if ! .venv/bin/python -c "" >/dev/null 2>&1; then
             break
         fi
     done
-    [ -n "$python" ] || fail "Financial Tracker needs Python 3.11 or newer. Install it from
-https://www.python.org/downloads/ and then double-click this file again."
+    [ -n "$python" ] || fail "Tally Up needs Python 3.11 or newer. Install it from
+https://www.python.org/downloads/ and then open Tally Up again."
 
     echo "First-time setup. This takes a minute or two and only happens once."
     "$python" -m venv --clear .venv || fail "Couldn't create the app's Python environment."
@@ -89,7 +90,7 @@ if ! cmp -s requirements.txt .venv/.installed-requirements; then
 fi
 
 # --- Start ----------------------------------------------------------------
-echo "Starting Financial Tracker. It opens in your browser in a moment."
+echo "Starting Tally Up. It opens in your browser in a moment."
 echo "Keep this window open while you use the app; close it to stop the app."
 echo
 # localhost: other devices on the network can't open it. No usage statistics sent.
