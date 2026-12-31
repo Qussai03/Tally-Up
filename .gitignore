@@ -25,3 +25,6 @@ charts/
 # Claude Code files — local only
 .claude/
 CLAUDE.md
+
+# Scratch files from testing and drafts
+tmp/
