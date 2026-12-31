@@ -627,7 +627,7 @@ def render() -> None:
         "Add statements",
         type=["csv"],
         accept_multiple_files=True,
-        help="Chase, Capital One and American Express exports are recognized by their headers "
+        help="Chase, Capital One, Discover and American Express exports are recognized by their headers "
         "and filed by institution. Overlapping downloads are fine — duplicate "
         "rows are dropped.",
     )

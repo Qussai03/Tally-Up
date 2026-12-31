@@ -9,6 +9,7 @@ never uploaded anywhere.
 
 - Chase
 - Capital One
+- Discover
 - American Express
 
 ## How to use it

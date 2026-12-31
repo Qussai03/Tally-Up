@@ -6,7 +6,7 @@ from pathlib import Path
 import pandas as pd
 
 COLUMN_ALIASES = {
-    "date": ["posting date", "transaction date", "date"],
+    "date": ["posting date", "trans. date", "transaction date", "post date", "date"],
     "description": ["description", "merchant", "payee"],
     "amount": ["amount"],
     "debit": ["debit"],
@@ -42,6 +42,7 @@ def _parse_dates(series: pd.Series) -> pd.Series:
 _FORMATS = [
     ("Chase", 1, False, ("posting date",)),
     ("Capital One", 1, True, ("card no.",)),
+    ("Discover", -1, True, ("trans. date",)),
     ("American Express", -1, True, ("card member", "appears on your statement as", "extended details")),
 ]
 
