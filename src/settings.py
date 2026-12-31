@@ -12,6 +12,9 @@ from pathlib import Path
 
 SETTINGS_FILE = "settings.json"
 
+# Old names a saved choice may still use, mapped to the current ones.
+_RENAMED = {"Amex": "American Express"}
+
 
 def load() -> dict:
     """Every saved setting, or an empty dict if the file is missing or unreadable."""
@@ -38,6 +41,7 @@ def saved_accounts(supported: list[str]) -> list[str] | None:
     chosen = load().get("accounts")
     if not isinstance(chosen, list):
         return None
+    chosen = {_RENAMED.get(name, name) for name in chosen}
     return [name for name in supported if name in chosen]
 
 

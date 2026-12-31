@@ -89,7 +89,7 @@ class PipelineTest(unittest.TestCase):
 
     def test_amex_purchase_is_spending(self):
         df = load("amex_basic")  # exported as positive, name cut at 20 characters
-        self.assertEqual(set(df["account"]), {"Amex"})
+        self.assertEqual(set(df["account"]), {"American Express"})
         self.assertEqual(df["merchant"].tolist(), ["ACME CAF SEATTLE"])
         self.check(df, spent=20, income=0)
 
@@ -239,7 +239,7 @@ class UploadStatusTest(unittest.TestCase):
         )
 
     def test_only_chosen_banks_get_reminders(self):
-        df = pd.DataFrame({"account": ["Amex"], "date": [pd.Timestamp("2026-06-30")]})
+        df = pd.DataFrame({"account": ["American Express"], "date": [pd.Timestamp("2026-06-30")]})
         accounts = main.upload_status(df, "2026-07-15", accounts=["Chase"])["accounts"]
         self.assertEqual(list(accounts), ["Chase"])
         self.assertTrue(accounts["Chase"]["none_yet"])
@@ -251,7 +251,7 @@ class SettingsTest(unittest.TestCase):
             with unittest.mock.patch.object(settings, "SETTINGS_FILE", f"{tmp}/settings.json"):
                 settings.save_accounts(["Chase"])
                 settings.save(theme="Ocean")
-                self.assertEqual(settings.saved_accounts(["Chase", "Amex"]), ["Chase"])
+                self.assertEqual(settings.saved_accounts(["Chase", "American Express"]), ["Chase"])
 
 
 if __name__ == "__main__":

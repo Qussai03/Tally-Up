@@ -67,7 +67,7 @@ _FORMATS = [
     ("Chase", 1, False, ("posting date",)),
     # The sign is unused: separate Debit/Credit columns already say which way money went.
     ("Capital One", 1, True, ("card no.",)),
-    ("Amex", -1, True, ("card member", "appears on your statement as", "extended details")),
+    ("American Express", -1, True, ("card member", "appears on your statement as", "extended details")),
 ]
 
 # Every institution the app recognizes, in display order, mapped to is_card. This
@@ -80,8 +80,8 @@ SUPPORTED_ACCOUNTS = {account: is_card for account, _sign, is_card, _sig in _FOR
 # statements/Amex/ tags it correctly; the sign convention is what matters, since
 # guessing it wrong would turn every purchase into income.
 _FOLDER_HINTS = {
-    "amex": ("Amex", -1, True),
-    "american express": ("Amex", -1, True),
+    "amex": ("American Express", -1, True),
+    "american express": ("American Express", -1, True),
     "chase": ("Chase", 1, False),
 }
 
@@ -156,7 +156,7 @@ def _load_one(path: Path) -> pd.DataFrame:
     out = pd.DataFrame()
     out["date"] = _parse_dates(raw[date_col])
     out["description"] = raw[desc_col].str.strip()
-    if account == "Amex":
+    if account == "American Express":
         # Fixed-width: 20 characters of name, 20 of city, then the state. A long
         # name runs straight into the city ("COMET TASEATTLE"), so split them.
         out["description"] = out["description"].str.replace(
