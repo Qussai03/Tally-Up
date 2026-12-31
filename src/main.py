@@ -1,4 +1,4 @@
-"""Financial Tracker — turn bank/card CSV exports into spending & income pie charts.
+"""Tally Up — turn bank/card CSV exports into spending & income pie charts.
 
 Usage:
     python src/main.py                          # summary + charts for week, month, and year

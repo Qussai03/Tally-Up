@@ -1,6 +1,6 @@
-# Financial Tracker
+# Tally Up
 
-Financial Tracker turns your bank statements into a clear picture of where your money goes.
+Tally Up turns your bank statements into a clear picture of where your money goes.
 See your spending by category, your income by source, and what you spent, earned and saved
 in any week, month or year. Everything runs on your own computer, and your statements are
 never uploaded anywhere.
@@ -37,7 +37,7 @@ their category, and card purchases count on the day you swipe.
    tools, click **Install**, then paste the command again.
 
    ```bash
-   git clone https://github.com/Qussai03/My-Financial-Tracker.git ~/"Financial Tracker" && open ~/"Financial Tracker"
+   git clone https://github.com/Qussai03/My-Financial-Tracker.git ~/"Tally Up" && open ~/"Tally Up"
    ```
 
 3. In the folder that opens, double-click **Tally Up**. The first start takes a
@@ -53,13 +53,13 @@ Updates never touch your statements, tags or settings.
 Install Python 3.11+ and git, then run these once:
 
 ```bash
-git clone https://github.com/Qussai03/My-Financial-Tracker.git financial-tracker
-cd financial-tracker
+git clone https://github.com/Qussai03/My-Financial-Tracker.git tally-up
+cd tally-up
 python3 -m venv .venv
 ./.venv/bin/python -m pip install -r requirements.txt
 ```
 
-Start the app from the `financial-tracker` folder with
+Start the app from the `tally-up` folder with
 `./.venv/bin/streamlit run src/app.py --server.address localhost --browser.gatherUsageStats false`
 (those two options keep it on your computer and turn off Streamlit's usage stats). On Windows,
 use `py` for `python3`, and `.venv\Scripts\` for `./.venv/bin/`. To update, run `git pull`.

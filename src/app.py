@@ -1,4 +1,4 @@
-"""Local browser GUI for the financial tracker (Streamlit).
+"""Local browser GUI for Tally Up (Streamlit).
 
 Run it with:
 
@@ -40,7 +40,7 @@ PERIOD_LABELS = {"week": "Week", "month": "Month", "year": "Year"}
 # shows the bars alone.
 SHOW_DONUT = True
 
-st.set_page_config(page_title="Financial Tracker", page_icon="💸", layout="wide")
+st.set_page_config(page_title="Tally Up", page_icon="💸", layout="wide")
 
 # Colours live in themes.py, fonts in .streamlit/config.toml. This covers the rest:
 # a readable page width, and how the cards look and stack.
@@ -316,7 +316,7 @@ def _bank_setup() -> None:
     out picked: the choice is the user's to make.
     """
     picked = st.session_state.setdefault("bank_draft", set())
-    st.title("Welcome to Financial Tracker", anchor=False)
+    st.title("Welcome to Tally Up", anchor=False)
     st.write(
         "Which banks and cards do you use? Click each one, then continue. "
         "You can change this at any time in the sidebar."
@@ -744,7 +744,7 @@ def render() -> None:
 
     directory = STATEMENTS_DIR
     Path(directory).mkdir(exist_ok=True)  # a fresh copy has none: it's gitignored
-    st.sidebar.header("Financial Tracker", anchor=False)
+    st.sidebar.header("Tally Up", anchor=False)
     uploads = st.sidebar.file_uploader(
         "Add statements",
         type=["csv"],
@@ -761,7 +761,7 @@ def render() -> None:
 
     df, n_files = _load(_dir_signature(directory), directory)
     if df.empty:
-        st.title("Financial Tracker", anchor=False)
+        st.title("Tally Up", anchor=False)
         names = " and ".join(f"**{n}**" for n in chosen)
         st.info(
             f"No transactions yet. Download CSV exports from {names}, drop them in the "
