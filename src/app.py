@@ -303,12 +303,8 @@ def _supported() -> list[str]:
     return list(loader.SUPPORTED_ACCOUNTS)
 
 
-def _bank_icon(name: str) -> str:
-    return ":material/credit_card:" if loader.SUPPORTED_ACCOUNTS[name] else ":material/account_balance:"
-
-
-def _bank_kind(name: str) -> str:
-    return "Credit card" if loader.SUPPORTED_ACCOUNTS[name] else "Checking account"
+# One icon for every institution: the tiles name the bank, not the account type.
+_BANK_ICON = ":material/account_balance:"
 
 
 def _bank_setup() -> None:
@@ -330,9 +326,8 @@ def _bank_setup() -> None:
         on = name in picked
         slug = name.lower().replace(" ", "_")
         with column.container(border=True, key=f"banktile_{'on' if on else 'off'}_{slug}"):
-            st.header(_bank_icon(name), anchor=False)
+            st.header(_BANK_ICON, anchor=False)
             st.subheader(name, anchor=False)
-            st.caption(_bank_kind(name))
             if st.button(
                 "Selected" if on else "Select",
                 key=f"bank_{slug}",
@@ -365,7 +360,7 @@ def _bank_picker(chosen: list[str]) -> None:
             _supported(),
             selection_mode="multi",
             default=chosen,
-            format_func=lambda name: f"{_bank_icon(name)} {name}",
+            format_func=lambda name: f"{_BANK_ICON} {name}",
             key="bank_pills",
             label_visibility="collapsed",
         )
