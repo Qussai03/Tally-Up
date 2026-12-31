@@ -11,6 +11,7 @@ import shutil
 import sys
 import tempfile
 import unittest
+import unittest.mock
 from pathlib import Path
 
 import pandas as pd
@@ -22,6 +23,7 @@ import categorizer  # noqa: E402
 import chart  # noqa: E402
 import loader  # noqa: E402
 import main  # noqa: E402
+import settings  # noqa: E402
 
 FAKE_STATEMENTS = ROOT / "tests" / "fake_statements"
 TAGS = {
@@ -235,6 +237,21 @@ class UploadStatusTest(unittest.TestCase):
         self.assertEqual(
             [m[0] for m in status["missing"]], ["December 2025", "January 2026"]
         )
+
+    def test_only_chosen_banks_get_reminders(self):
+        df = pd.DataFrame({"account": ["Amex"], "date": [pd.Timestamp("2026-06-30")]})
+        accounts = main.upload_status(df, "2026-07-15", accounts=["Chase"])["accounts"]
+        self.assertEqual(list(accounts), ["Chase"])
+        self.assertTrue(accounts["Chase"]["none_yet"])
+
+
+class SettingsTest(unittest.TestCase):
+    def test_saving_one_setting_keeps_the_others(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            with unittest.mock.patch.object(settings, "SETTINGS_FILE", f"{tmp}/settings.json"):
+                settings.save_accounts(["Chase"])
+                settings.save(theme="Ocean")
+                self.assertEqual(settings.saved_accounts(["Chase", "Amex"]), ["Chase"])
 
 
 if __name__ == "__main__":
