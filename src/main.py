@@ -22,6 +22,8 @@ import pandas as pd
 
 from categorizer import CATEGORIES_FILE, categorize
 from chart import build_income_pie, build_pie, is_refund, is_transfer_in, over_refunded_note
+import loader
+import settings
 from loader import load_transactions
 
 PERIODS = ("week", "month", "year")
@@ -213,7 +215,11 @@ def _print_summary(df: pd.DataFrame, anchor: pd.Timestamp) -> None:
         )
 
 
-def upload_status(df: pd.DataFrame, today: pd.Timestamp | None = None) -> dict:
+def upload_status(
+    df: pd.DataFrame,
+    today: pd.Timestamp | None = None,
+    accounts: list[str] | None = None,
+) -> dict:
     """Work out, bank by bank, which whole calendar months are still missing.
 
     Each account is judged by its own newest transaction, so an up-to-date bank
@@ -228,6 +234,11 @@ def upload_status(df: pd.DataFrame, today: pd.Timestamp | None = None) -> dict:
     ``maybe_partial`` and the suggested range starts there, since downloading it
     again is harmless (duplicates are removed on load).
 
+    ``accounts`` limits the report to the banks the user chose, and lists a
+    chosen bank with no statements yet as ``none_yet``; None reports every bank
+    that has data. Statements from a bank left out are still counted everywhere
+    else, they just get no reminders.
+
     Comparing against today is the one place the app reads the system clock.
     ``today`` overrides it for testing.
 
@@ -239,11 +250,17 @@ def upload_status(df: pd.DataFrame, today: pd.Timestamp | None = None) -> dict:
     today = (pd.Timestamp.today() if today is None else pd.Timestamp(today)).normalize()
     current_start, _, current_label = period_bounds(today, "month")
     newest_by_account = df.groupby("account")["date"].max()
+    if accounts is None:
+        accounts = list(newest_by_account.index)
     return {
         "current_label": current_label,
         "accounts": {
-            account: _account_status(newest.normalize(), current_start)
-            for account, newest in newest_by_account.items()
+            account: (
+                _account_status(newest_by_account[account].normalize(), current_start)
+                if account in newest_by_account
+                else {"missing": [], "maybe_partial": None, "download": None, "none_yet": True}
+            )
+            for account in accounts
         },
     }
 
@@ -267,13 +284,33 @@ def _account_status(newest: pd.Timestamp, current_start: pd.Timestamp) -> dict:
     if missing or maybe_partial:
         first = newest_start if maybe_partial else missing[0][1]
         download = (first, current_start - pd.Timedelta(days=1))
-    return {"missing": missing, "maybe_partial": maybe_partial, "download": download}
+    return {
+        "missing": missing,
+        "maybe_partial": maybe_partial,
+        "download": download,
+        "none_yet": False,
+    }
+
+
+def unchosen_accounts(df: pd.DataFrame, chosen: list[str] | None) -> list[str]:
+    """Supported banks with statements loaded that the user didn't choose.
+
+    Their transactions still count; this is only so the front ends can offer to
+    add them, instead of silently giving them no upload reminders.
+    """
+    if chosen is None:
+        return []
+    present = set(df["account"])
+    return [a for a in loader.SUPPORTED_ACCOUNTS if a in present and a not in chosen]
 
 
 def upload_messages(status: dict) -> list[str]:
     """``upload_status`` as one line per bank, shared by the terminal and browser."""
     lines = []
     for account, st in status["accounts"].items():
+        if st.get("none_yet"):
+            lines.append(f"{account}: no statements yet. Download a CSV export and add it.")
+            continue
         parts = []
         if st["missing"]:
             names = [label for label, _start, _end in st["missing"]]
@@ -298,9 +335,15 @@ def upload_messages(status: dict) -> list[str]:
 
 def _print_next_uploads(df: pd.DataFrame) -> None:
     """Tell the user which months their next CSV downloads should cover."""
+    chosen = settings.saved_accounts(list(loader.SUPPORTED_ACCOUNTS))
     print()
-    for line in upload_messages(upload_status(df)):
+    for line in upload_messages(upload_status(df, accounts=chosen)):
         print(line)
+    for account in unchosen_accounts(df, chosen):
+        print(
+            f"Also found {account} statements. {account} isn't one of your chosen banks, "
+            "so it gets no upload reminders; add it in the browser app's sidebar."
+        )
 
 
 def _render_chart_set(

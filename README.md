@@ -138,6 +138,10 @@ charts appear once every merchant has a category.
 
 **Then look around:**
 
+- The first time it opens, click the banks and cards you use, then **Continue**. If you already
+  have statements, their banks start out selected. The app remembers your choice; change it
+  any time under **Your banks** in the sidebar. It only decides which banks get upload
+  reminders: every statement you add is still counted.
 - At the top, choose week, month or year, and a date inside the period you want. It starts on
   the month of your latest transaction. The tiles show spent, income and net for that period,
   always across all accounts.
@@ -266,7 +270,7 @@ Worth reading once so the totals don't surprise you:
 
 ## 9. Your data stays yours
 
-`statements/`, `categories.json`, `settings.json` (your colour theme), `charts/`, and `.venv/`
+`statements/`, `categories.json`, `settings.json` (your colour theme and chosen banks), `charts/`, and `.venv/`
 are all in `.gitignore`, so your real bank CSVs and category tags aren't committed. The terminal
 version makes no network calls.
 
@@ -330,6 +334,7 @@ src/
   categorizer.py # merchant-name normalization, the category list, tagging
   chart.py       # works out the chart numbers and draws the PNG charts
   themes.py      # the browser app's colour themes, and remembering your pick
+  settings.py    # your saved choices (theme, banks) in settings.json
 tests/           # automated tests, using invented statements
 .streamlit/      # the browser app's fonts and sizes
 requirements.txt # pandas + matplotlib + streamlit

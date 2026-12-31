@@ -6,12 +6,10 @@ choice is kept in ``settings.json`` next to the app, so it survives a restart.
 
 from __future__ import annotations
 
-import json
-from pathlib import Path
-
 from streamlit import config
 
-SETTINGS_FILE = "settings.json"
+import settings
+
 DEFAULT_THEME = "Clay"
 
 # Streamlit's theme options, in the order the colours are listed below.
@@ -93,15 +91,12 @@ THEMES = {
 
 def saved_theme() -> str:
     """The remembered theme, or the default if there isn't a usable one."""
-    try:
-        name = json.loads(Path(SETTINGS_FILE).read_text()).get("theme")
-    except (OSError, ValueError, AttributeError):
-        return DEFAULT_THEME
+    name = settings.load().get("theme")
     return name if name in THEMES else DEFAULT_THEME
 
 
 def save_theme(name: str) -> None:
-    Path(SETTINGS_FILE).write_text(json.dumps({"theme": name}, indent=2) + "\n")
+    settings.save(theme=name)
 
 
 def apply_theme(name: str) -> bool:

@@ -29,6 +29,7 @@ import categorizer as cat
 import chart
 import loader
 import main as cli
+import settings
 import themes
 
 STATEMENTS_DIR = "statements"
@@ -61,6 +62,13 @@ _STYLE = """
 .st-key-totals [data-testid="stColumn"] { min-width: min(225px, 100%%); }
 [data-testid="stColumn"]:has(.st-key-card_spending),
 [data-testid="stColumn"]:has(.st-key-card_income) { min-width: min(340px, 100%%); }
+/* Bank tiles on the first-run picker: a chosen one is outlined in the accent. */
+[class*="st-key-banktile_"] { padding: 1.4rem 1rem 1rem; }
+[class*="st-key-banktile_on_"] { border: 2px solid %(accent)s; }
+[class*="st-key-banktile_"] [data-testid="stHeadingWithActionElements"],
+[class*="st-key-banktile_"] [data-testid="stCaptionContainer"] { justify-content: center; text-align: center; }
+[class*="st-key-banktile_"] h2 [role="img"] { font-size: 2.75rem; }
+.st-key-bank_tiles [data-testid="stColumn"] { min-width: min(200px, 100%%); }
 </style>
 """
 
@@ -289,6 +297,107 @@ def _theme_picker() -> None:
         st.rerun()
 
 
+# --- Banks ---------------------------------------------------------------
+
+def _supported() -> list[str]:
+    return list(loader.SUPPORTED_ACCOUNTS)
+
+
+def _bank_icon(name: str) -> str:
+    return ":material/credit_card:" if loader.SUPPORTED_ACCOUNTS[name] else ":material/account_balance:"
+
+
+def _bank_kind(name: str) -> str:
+    return "Credit card" if loader.SUPPORTED_ACCOUNTS[name] else "Checking account"
+
+
+def _bank_setup() -> None:
+    """First run: the user clicks the banks and cards they use, then saves.
+
+    Shown instead of everything else until a choice is saved, so a new user
+    starts from their own banks. The picks live in ``session_state`` until
+    Continue, so clicking around doesn't save a half-made choice. Banks that
+    already have a folder of statements start out picked, so someone upgrading
+    with data in place only has to confirm.
+    """
+    if "bank_draft" not in st.session_state:
+        root = Path(STATEMENTS_DIR)
+        folders = {p.name for p in root.iterdir() if p.is_dir()} if root.is_dir() else set()
+        st.session_state["bank_draft"] = {name for name in _supported() if name in folders}
+    picked = st.session_state["bank_draft"]
+    st.title("Welcome to Financial Tracker", anchor=False)
+    st.write(
+        "Which banks and cards do you use? Click each one, then continue. "
+        "You can change this at any time in the sidebar."
+    )
+    columns = st.container(key="bank_tiles").columns(len(_supported()))
+    for column, name in zip(columns, _supported()):
+        on = name in picked
+        slug = name.lower().replace(" ", "_")
+        with column.container(border=True, key=f"banktile_{'on' if on else 'off'}_{slug}"):
+            st.header(_bank_icon(name), anchor=False)
+            st.subheader(name, anchor=False)
+            st.caption(_bank_kind(name))
+            if st.button(
+                "Selected" if on else "Select",
+                key=f"bank_{slug}",
+                icon=":material/check:" if on else ":material/add:",
+                type="primary" if on else "secondary",
+                width="stretch",
+            ):
+                picked.symmetric_difference_update({name})
+                st.rerun()
+    st.caption(
+        "Another bank's CSV still loads, labeled by its folder name, but these are "
+        "the ones whose exports are read correctly without checking."
+    )
+    if st.button(
+        "Continue",
+        key="bank_continue",
+        type="primary",
+        disabled=not picked,
+        help=None if picked else "Choose at least one.",
+    ):
+        settings.save_accounts([name for name in _supported() if name in picked])
+        st.rerun()
+
+
+def _bank_picker(chosen: list[str]) -> None:
+    """Sidebar: change the chosen banks; a change is saved straight away."""
+    with st.expander("Your banks", icon=":material/account_balance:"):
+        picked = st.pills(
+            "Your banks",
+            _supported(),
+            selection_mode="multi",
+            default=chosen,
+            format_func=lambda name: f"{_bank_icon(name)} {name}",
+            key="bank_pills",
+            label_visibility="collapsed",
+        )
+        if not picked:
+            st.caption("Choose at least one. Keeping your last choice until you do.")
+        else:
+            st.caption("Upload reminders cover only these.")
+    picked = [name for name in _supported() if name in (picked or [])]
+    if picked and picked != chosen:
+        settings.save_accounts(picked)
+        st.rerun()
+
+
+def _offer_unchosen(df: pd.DataFrame, chosen: list[str]) -> None:
+    """Offer to add a supported bank whose statements were loaded but not chosen."""
+    for name in cli.unchosen_accounts(df, chosen):
+        st.info(
+            f"You have {name} statements, but {name} isn't one of your banks, "
+            "so it gets no upload reminders. Its transactions are still counted.",
+            icon=":material/info:",
+        )
+        if st.button(f"Add {name}", key=f"add_bank_{name}", icon=":material/add:"):
+            settings.save_accounts([a for a in _supported() if a in chosen or a == name])
+            st.session_state.pop("bank_pills", None)  # show the new choice in the sidebar
+            st.rerun()
+
+
 # --- Views ---------------------------------------------------------------
 
 def _summary(df: pd.DataFrame, anchor: pd.Timestamp, period: str) -> None:
@@ -332,14 +441,14 @@ def _summary(df: pd.DataFrame, anchor: pd.Timestamp, period: str) -> None:
             st.caption(note)
 
 
-def _upload_hint(df: pd.DataFrame) -> None:
+def _upload_hint(df: pd.DataFrame, chosen: list[str]) -> None:
     """Show which months still need downloading, opened only when some are missing."""
-    status = cli.upload_status(df)
+    status = cli.upload_status(df, accounts=chosen)
     accounts = status["accounts"].values()
     missing = any(a["missing"] for a in accounts)
     if missing:
         label, icon = "Months missing", ":material/warning:"
-    elif any(a["maybe_partial"] for a in accounts):
+    elif any(a["maybe_partial"] or a["none_yet"] for a in accounts):
         label, icon = "Downloads may be incomplete", ":material/info:"
     else:
         label, icon = "Up to date", ":material/check_circle:"
@@ -633,9 +742,18 @@ def render() -> None:
     """Sidebar: statements going in. Main page: what they say."""
     if themes.apply_theme(themes.saved_theme()):
         st.rerun()
-    st.html(_STYLE % {"card": _theme_color("secondaryBackgroundColor")})
+    st.html(
+        _STYLE
+        % {"card": _theme_color("secondaryBackgroundColor"), "accent": _theme_color("primaryColor")}
+    )
+
+    chosen = settings.saved_accounts(_supported())
+    if chosen is None:
+        _bank_setup()
+        return
 
     directory = STATEMENTS_DIR
+    Path(directory).mkdir(exist_ok=True)  # a fresh copy has none: it's gitignored
     st.sidebar.header("Financial Tracker", anchor=False)
     uploads = st.sidebar.file_uploader(
         "Add statements",
@@ -647,18 +765,17 @@ def render() -> None:
     )
     status_area = st.sidebar.container()  # filled once the statements are read
     with st.sidebar:
+        _bank_picker(chosen)
         _theme_picker()
     _ingest_sidebar_uploads(uploads, directory)
 
     df, n_files = _load(_dir_signature(directory), directory)
     if df.empty:
         st.title("Financial Tracker", anchor=False)
+        names = " and ".join(f"**{n}**" for n in chosen)
         st.info(
-            f"No transactions yet. Drop your bank and card CSV exports in the sidebar "
-            f"(or put them in `{directory}/`) and they'll appear here.\n\n"
-            "Recognized automatically: **Chase** checking, **Capital One** and **Amex** "
-            "cards. Another institution still loads — it's labeled by its folder name, "
-            "but check that outflows come through negative."
+            f"No transactions yet. Download CSV exports from {names}, drop them in the "
+            f"sidebar (or put them in `{directory}/`), and they'll appear here."
         )
         return
 
@@ -673,7 +790,8 @@ def render() -> None:
     accounts = sorted(df["account"].unique())
     first, last = df["date"].min(), df["date"].max()
     with status_area:
-        _upload_hint(df)
+        _upload_hint(df, chosen)
+        _offer_unchosen(df, chosen)
     st.sidebar.caption(
         f"{len(df)} transactions from {n_files} file{'s' if n_files != 1 else ''}, "
         f"{first.strftime('%b %d, %Y')} – {last.strftime('%b %d, %Y')}"

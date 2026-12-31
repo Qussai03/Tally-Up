@@ -70,6 +70,10 @@ _FORMATS = [
     ("Amex", -1, True, ("card member", "appears on your statement as", "extended details")),
 ]
 
+# Every institution the app recognizes, in display order, mapped to is_card. This
+# is the list the user picks their own banks and cards from.
+SUPPORTED_ACCOUNTS = {account: is_card for account, _sign, is_card, _sig in _FORMATS}
+
 # Folder names that name an institution, for exports too plain to identify from
 # their header alone (Amex has a minimal "Date, Description, Amount" variant
 # that carries no distinguishing column). Dropping such a file in
