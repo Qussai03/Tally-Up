@@ -1,10 +1,3 @@
-"""Known input, hand-calculated output. Run: ./.venv/bin/python -m unittest discover tests
-
-Each folder in fake_statements/ holds one edge case and only the rows that show it. The
-layout copies real Chase, Capital One and Amex exports; every value is invented. Work out
-expected numbers by hand from the CSV; never paste in what the app printed.
-"""
-
 import contextlib
 import io
 import shutil
@@ -19,11 +12,11 @@ import pandas as pd
 ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT / "src"))
 
-import categorizer  # noqa: E402
-import chart  # noqa: E402
-import loader  # noqa: E402
-import main  # noqa: E402
-import settings  # noqa: E402
+import categorizer
+import chart
+import loader
+import main
+import settings
 
 FAKE_STATEMENTS = ROOT / "tests" / "fake_statements"
 TAGS = {
@@ -42,7 +35,6 @@ TAGS = {
 
 
 def load(case):
-    """Load one case, from a copy because the loader renames files in place."""
     with tempfile.TemporaryDirectory() as tmp:
         folder = Path(tmp) / case
         shutil.copytree(FAKE_STATEMENTS / case, folder)
@@ -56,13 +48,12 @@ class PipelineTest(unittest.TestCase):
         got_income, got_spent = main.flows(df)
         self.assertAlmostEqual(got_spent, spent, places=2)
         self.assertAlmostEqual(got_income, income, places=2)
-        # The charts must always add up to the summary.
         charted = chart.spending_breakdown(df).sum() + chart.over_refunded(df).sum()
         self.assertAlmostEqual(charted, spent, places=2)
         self.assertAlmostEqual(chart.income_breakdown(df)[0].sum(), income, places=2)
 
     def check_boundary(self, case, period, before, after):
-        """$1 falls on the last day of one period, $2 on the first day of the next."""
+        # Each case has $1 on the last day of one period and $2 on the first day of the next.
         df = load(case)
         for anchor, spent in ((before, 1), (after, 2)):
             start, end, _ = main.period_bounds(pd.Timestamp(anchor), period)
@@ -74,7 +65,6 @@ class PipelineTest(unittest.TestCase):
         self.check(df, spent=10, income=100)
 
     def test_file_with_no_transactions(self):
-        """A quiet month exports just a header; it must not disturb other files."""
         self.check(load("empty_month"), spent=10, income=0)
 
     def test_capital_one_debit_is_spending(self):
@@ -88,7 +78,7 @@ class PipelineTest(unittest.TestCase):
         self.check(df, spent=0, income=0)
 
     def test_amex_purchase_is_spending(self):
-        df = load("amex_basic")  # exported as positive, name cut at 20 characters
+        df = load("amex_basic")
         self.assertEqual(set(df["account"]), {"American Express"})
         self.assertEqual(df["merchant"].tolist(), ["ACME CAF SPRINGFIELD"])
         self.check(df, spent=20, income=0)
@@ -126,7 +116,6 @@ class PipelineTest(unittest.TestCase):
         self.assertEqual(main.refund_total(df), 40)
 
     def test_refund_without_its_purchase(self):
-        """The purchase was in an earlier period, so groceries end up below zero."""
         df = load("refund_only")
         self.check(df, spent=-15, income=0)
         self.assertTrue(chart.spending_breakdown(df).empty)

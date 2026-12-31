@@ -1,20 +1,3 @@
-"""Local browser GUI for Tally Up (Streamlit).
-
-Run it with:
-
-    ./.venv/bin/streamlit run src/app.py
-
-It drives the same pipeline as ``main.py`` — loader -> categorizer -> chart — with
-the terminal's interactive tagging prompt replaced by a form, since ``input()``
-has nowhere to go in a browser. The page is served on localhost and every file it
-reads or writes lives in this folder: no bank data leaves the machine.
-
-Both front ends share one implementation of the rules that are easy to get wrong
-(the accrual model in ``main.flows``, the missing-month count in
-``main.upload_status``, merchant matching in ``categorizer``), so the numbers here
-always agree with the terminal's.
-"""
-
 from __future__ import annotations
 
 import html
@@ -36,22 +19,16 @@ STATEMENTS_DIR = "statements"
 CHARTS_DIR = Path("charts")
 PERIOD_LABELS = {"week": "Week", "month": "Month", "year": "Year"}
 
-# True shows each chart as a donut with a "Ranked bars" tab beside it; False
-# shows the bars alone.
 SHOW_DONUT = True
 
-# The browser tab shows the Tally Up logo; the path is relative to this file, so it
-# works whichever folder the app was started from.
 st.set_page_config(
     page_title="Tally Up", page_icon=str(Path(__file__).parent / "icon.png"), layout="wide"
 )
 
-# Colours live in themes.py, fonts in .streamlit/config.toml. This covers the rest:
-# a readable page width, and how the cards look and stack.
 _STYLE = """
 <style>
 [data-testid="stMainBlockContainer"] {
-    max-width: 1720px;  /* only very large monitors reach this */
+    max-width: 1720px;
     padding: 3.5rem clamp(1rem, 2.5vw, 2.5rem) 3rem;
 }
 [class*="st-key-card_"] {
@@ -59,14 +36,12 @@ _STYLE = """
     border-radius: 14px;
     padding: 1.1rem 1.25rem;
 }
-/* Streamlit writes these in white, which is unreadable on the pale dark-mode accents. */
+/* Streamlit's white text is unreadable on the pale dark-mode accents. */
 [data-testid="stBaseButton-primary"]:not(:disabled) { color: %(card)s; }
-/* Columns move to a new row before they get too narrow for what's in them. */
 .st-key-header [data-testid="stColumn"],
 .st-key-totals [data-testid="stColumn"] { min-width: min(225px, 100%%); }
 [data-testid="stColumn"]:has(.st-key-card_spending),
 [data-testid="stColumn"]:has(.st-key-card_income) { min-width: min(340px, 100%%); }
-/* Bank tiles on the first-run picker: a chosen one is outlined in the accent. */
 [class*="st-key-banktile_"] { padding: 1.4rem 1rem 1rem; }
 [class*="st-key-banktile_on_"] { border: 2px solid %(accent)s; }
 [class*="st-key-banktile_"] [data-testid="stHeadingWithActionElements"],
@@ -77,15 +52,7 @@ _STYLE = """
 """
 
 
-# --- Data loading ---------------------------------------------------------
-
 def _dir_signature(directory: str) -> tuple:
-    """Fingerprint every CSV under ``directory`` (path, mtime, size).
-
-    Used as the cache key for ``_load`` so an upload or an edited file refreshes
-    the data, while ordinary clicks (which re-run this whole script) don't
-    re-read and re-de-dupe every statement.
-    """
     root = Path(directory)
     if not root.exists():
         return ()
@@ -99,22 +66,11 @@ def _dir_signature(directory: str) -> tuple:
 
 
 @st.cache_data(show_spinner="Reading statements…")
-def _load(signature: tuple, directory: str) -> tuple[pd.DataFrame, int]:
-    """Load, merge and de-dupe every statement. ``signature`` is the cache key."""
+def _load(cache_key: tuple, directory: str) -> tuple[pd.DataFrame, int]:
     return loader.load_transactions(directory)
 
 
 def _save_uploads(uploads, directory: str) -> list[str]:
-    """File each uploaded CSV under ``statements/<Institution>/``.
-
-    The institution comes from the file's own header (``loader.detect_account``),
-    so the user never has to say which bank a download is from; an unrecognized
-    format goes to ``Unsorted/`` rather than inventing a folder name. The loader
-    renames every file to its standard ``<Account>_<Monday>_<Sunday>.csv`` on the
-    next read, so the uploaded name doesn't matter. Existing files are never
-    overwritten — a same-named upload gets a numeric suffix, and genuinely
-    duplicated rows are dropped at load time anyway.
-    """
     messages = []
     for upload in uploads:
         data = upload.getvalue()
@@ -123,7 +79,7 @@ def _save_uploads(uploads, directory: str) -> list[str]:
             tmp_path = Path(tmp.name)
         try:
             account = loader.detect_account(tmp_path)
-        except Exception as exc:  # unreadable CSV: say so, keep the others
+        except Exception as exc:
             tmp_path.unlink(missing_ok=True)
             messages.append(f"❌ {upload.name}: could not read ({exc})")
             continue
@@ -142,14 +98,9 @@ def _save_uploads(uploads, directory: str) -> list[str]:
 
 
 def _ingest_sidebar_uploads(uploads, directory: str) -> None:
-    """Save any newly dropped files once, then re-run so they're picked up.
-
-    Streamlit re-runs this script on every interaction and the uploader keeps
-    handing back the same files, so each one is remembered by (name, size) and
-    saved only the first time it appears.
-    """
     if not uploads:
         return
+    # Streamlit reruns the script on every click and hands back the same files each time.
     seen = st.session_state.setdefault("_ingested", set())
     fresh = [u for u in uploads if (u.name, u.size) not in seen]
     if not fresh:
@@ -161,17 +112,7 @@ def _ingest_sidebar_uploads(uploads, directory: str) -> None:
     st.rerun()
 
 
-# --- Tagging -------------------------------------------------------------
-
 def _tagging_panel(df: pd.DataFrame, mapping: dict[str, str]) -> bool:
-    """Ask about every merchant no saved tag covers. Returns True if any remain.
-
-    This is the GUI half of the app's "never guess" rule: an untagged merchant
-    blocks the charts, exactly as the terminal blocks on a prompt. Charts drawn
-    with untagged outflows would quietly break the invariant that the spending
-    pie totals the summary's "spent" — the pie groups by category, so untagged
-    spending would vanish from it while still counting as spent.
-    """
     pending = cat.pending_merchants(df, mapping)
     if not pending:
         return False
@@ -194,7 +135,7 @@ def _tagging_panel(df: pd.DataFrame, mapping: dict[str, str]) -> bool:
             choice = choice_col.selectbox(
                 "Category",
                 cat.CATEGORIES,
-                index=None,  # blank, so a default is never saved as if it were a choice
+                index=None,
                 placeholder="Choose a category",
                 format_func=str.capitalize,
                 key=f"cat_{key}",
@@ -220,7 +161,6 @@ def _tagging_panel(df: pd.DataFrame, mapping: dict[str, str]) -> bool:
 
 
 def _save_all_button(pending: list[dict], mapping: dict[str, str], where: str) -> None:
-    """Save every category picked so far in one click; blank ones are left alone."""
     chosen = {
         entry["key"]: choice
         for entry in pending
@@ -238,13 +178,11 @@ def _save_all_button(pending: list[dict], mapping: dict[str, str], where: str) -
 
 
 def _commit_tag(mapping: dict[str, str]) -> None:
-    """Save the tag store and re-run, so the next merchant moves up the list."""
     cat.save_categories(mapping)
     st.rerun()
 
 
 def _tag_editor(mapping: dict[str, str]) -> None:
-    """Let the user fix or delete saved tags — the GUI's answer to ``--retag``."""
     st.caption(
         f"{len(mapping)} merchants. A tag applies to every merchant starting with its key, so `IKEA` covers "
         "`IKEA CAFE SPRINGFIELD`. Shorten a key to cover more; delete a row to "
@@ -276,11 +214,7 @@ def _tag_editor(mapping: dict[str, str]) -> None:
         st.rerun()
 
 
-# --- Theme ---------------------------------------------------------------
-
 def _theme_picker() -> None:
-    """Let the user pick the colour theme; the choice is remembered."""
-
     def label(name: str) -> str:
         accent = themes.THEMES[name]["light"][4]
         return f':color[●]{{foreground="{accent}"}} {name}'
@@ -301,24 +235,14 @@ def _theme_picker() -> None:
         st.rerun()
 
 
-# --- Banks ---------------------------------------------------------------
-
 def _supported() -> list[str]:
     return list(loader.SUPPORTED_ACCOUNTS)
 
 
-# One icon for every institution: the tiles name the bank, not the account type.
 _BANK_ICON = ":material/account_balance:"
 
 
 def _bank_setup() -> None:
-    """First run: the user clicks the banks and cards they use, then saves.
-
-    Shown instead of everything else until a choice is saved, so a new user
-    starts from their own banks. The picks live in ``session_state`` until
-    Continue, so clicking around doesn't save a half-made choice. Nothing starts
-    out picked: the choice is the user's to make.
-    """
     picked = st.session_state.setdefault("bank_draft", set())
     st.title("Welcome to Tally Up", anchor=False)
     st.write(
@@ -357,7 +281,6 @@ def _bank_setup() -> None:
 
 
 def _bank_picker(chosen: list[str]) -> None:
-    """Sidebar: change the chosen banks; a change is saved straight away."""
     with st.expander("Your banks", icon=":material/account_balance:"):
         picked = st.pills(
             "Your banks",
@@ -379,7 +302,6 @@ def _bank_picker(chosen: list[str]) -> None:
 
 
 def _offer_unchosen(df: pd.DataFrame, chosen: list[str]) -> None:
-    """Offer to add a supported bank whose statements were loaded but not chosen."""
     for name in cli.unchosen_accounts(df, chosen):
         st.info(
             f"You have {name} statements, but {name} isn't one of your banks, "
@@ -388,21 +310,11 @@ def _offer_unchosen(df: pd.DataFrame, chosen: list[str]) -> None:
         )
         if st.button(f"Add {name}", key=f"add_bank_{name}", icon=":material/add:"):
             settings.save_accounts([a for a in _supported() if a in chosen or a == name])
-            st.session_state.pop("bank_pills", None)  # show the new choice in the sidebar
+            st.session_state.pop("bank_pills", None)  # so the sidebar shows the new choice
             st.rerun()
 
 
-# --- Views ---------------------------------------------------------------
-
 def _summary(df: pd.DataFrame, anchor: pd.Timestamp, period: str) -> None:
-    """Spent / income / net for the selected period only.
-
-    The terminal prints week, month *and* year every run — three cheap lines of
-    context. On a page that's clutter: the period is already a deliberate choice,
-    so only that one is shown. Always all accounts, whatever the chart slice
-    below is: cash flow is a fact about the money, not about which account you're
-    looking at.
-    """
     start, end, _label = cli.period_bounds(anchor, period)
     part = df[(df["date"] >= start) & (df["date"] <= end)]
     income, spent = cli.flows(part)
@@ -436,7 +348,6 @@ def _summary(df: pd.DataFrame, anchor: pd.Timestamp, period: str) -> None:
 
 
 def _upload_hint(df: pd.DataFrame, chosen: list[str]) -> None:
-    """Show which months still need downloading, opened only when some are missing."""
     status = cli.upload_status(df, accounts=chosen)
     accounts = status["accounts"].values()
     missing = any(a["missing"] for a in accounts)
@@ -452,16 +363,14 @@ def _upload_hint(df: pd.DataFrame, chosen: list[str]) -> None:
 
 
 def _theme_color(name: str) -> str:
-    """A colour from the current theme, for whichever mode the page is in."""
     try:
         mode = "dark" if st.context.theme.type == "dark" else "light"
-    except Exception:  # no script context (tests)
+    except Exception:
         mode = "light"
     return st.get_option(f"theme.{mode}.{name}") or "#808080"
 
 
 def _chart_frame(totals: pd.Series, label_col: str) -> pd.DataFrame:
-    """A breakdown Series -> tidy frame with a share column, ready for Altair."""
     frame = totals.rename("amount").rename_axis(label_col).reset_index()
     frame["share"] = frame["amount"] / frame["amount"].sum()
     return frame
@@ -476,15 +385,8 @@ def _tooltips(label_col: str, label_title: str) -> list:
 
 
 def _donut(frame: pd.DataFrame, label_col: str, label_title: str, colors: list[str]):
-    """An interactive donut: hover a wedge for its dollars and share.
-
-    Wedges keep the order the breakdown gave them (biggest first) and are
-    separated by a 2px gap in the card colour, so neighbours stay distinct even
-    when their hues are close. The legend is drawn separately (``_legend``):
-    inside the chart, a long name would shrink one donut and not the other.
-    """
     frame = frame.assign(name=_display_names(frame[label_col]))
-    radius = "(min(width, height) / 2 - 2)"  # always fits, however narrow the card
+    radius = "(min(width, height) / 2 - 2)"
     return (
         alt.Chart(frame)
         .mark_arc(
@@ -511,7 +413,6 @@ def _donut(frame: pd.DataFrame, label_col: str, label_title: str, colors: list[s
 
 
 def _legend(labels: pd.Series, colors: list[str]) -> str:
-    """The donut's colour key as HTML. Long names wrap instead of being cut off."""
     rows = "".join(
         '<div style="display:flex; gap:8px; align-items:baseline">'
         f'<span style="flex:none; width:10px; height:10px; border-radius:50%; '
@@ -522,30 +423,23 @@ def _legend(labels: pd.Series, colors: list[str]) -> str:
 
 
 def _soften(color: str) -> str:
-    """A chart colour mixed with some grey, so it's calmer but still recognisable."""
     channels = (int(color[i : i + 2], 16) for i in (1, 3, 5))
     return "#" + "".join(f"{round(0.72 * c + 0.28 * 160):02x}" for c in channels)
 
 
 def _income_colors(sources) -> list[str]:
-    """Income colours, with the first palette colour swapped for the theme's accent."""
-    first = chart.income_colors_hex(["any source"])[0]
+    first_palette_color = chart.income_colors_hex(["any source"])[0]
     return [
-        _theme_color("primaryColor") if color == first else _soften(color)
+        _theme_color("primaryColor") if color == first_palette_color else _soften(color)
         for color in chart.income_colors_hex(sources)
     ]
 
 
 def _display_names(labels: pd.Series) -> pd.Series:
-    """Labels with a capital first letter, leaving the rest as it is."""
     return labels.str[:1].str.upper() + labels.str[1:]
 
 
 def _bars(frame: pd.DataFrame, label_col: str, label_title: str, colors: list[str]):
-    """Ranked bars: name, bar, amount, and share of the total down the right edge.
-
-    Each bar wears its donut colour, so a category looks the same in both views.
-    """
     ink = _theme_color("textColor")
     frame = frame.assign(name=_display_names(frame[label_col]))
     frame["share_label"] = [f"{x:.0%}" if x >= 0.005 else "<1%" for x in frame["share"]]
@@ -561,8 +455,6 @@ def _bars(frame: pd.DataFrame, label_col: str, label_title: str, colors: list[st
         ),
         tooltip=_tooltips("name", label_title),
     )
-    # The longest bar stops short of the right edge, leaving room for its amount
-    # and the share column at any card width.
     x = alt.X(
         "amount:Q",
         axis=None,
@@ -599,7 +491,6 @@ def _chart_block(
     colors: list[str],
     empty_message: str,
 ) -> None:
-    """One chart card's contents: heading, total, and the ranked bars."""
     st.subheader(heading, anchor=False)
     if totals.empty:
         st.caption(empty_message)
@@ -618,16 +509,9 @@ def _chart_block(
 
 
 def _charts(window: pd.DataFrame, slice_label: str, period: str, period_label: str) -> None:
-    """The spending and income charts for one slice, drawn in the page itself.
-
-    Both read their numbers from ``chart.spending_breakdown`` /
-    ``chart.income_breakdown`` — the same functions behind the PNGs — so the
-    browser and the terminal can't disagree.
-    """
     spending = chart.spending_breakdown(window)
     _income_all, income = chart.income_breakdown(window)
 
-    # A donut and its legend need more width than bars do.
     spending_col, income_col = st.columns([1, 1] if SHOW_DONUT else [3, 2])
     with spending_col.container(border=True, key="card_spending", height="stretch"):
         _chart_block(
@@ -680,14 +564,7 @@ def _charts(window: pd.DataFrame, slice_label: str, period: str, period_label: s
 
 
 def _transactions_table(window: pd.DataFrame) -> None:
-    """The period's transactions, with a category filter and a sort order.
-
-    Amounts sort by size, ignoring the sign: purchases are negative, so a plain
-    sort would put the biggest purchase last in "high to low".
-    """
     filter_col, sort_col = st.columns([2, 1])
-    # Offer every category, not just this period's, so a choice survives
-    # switching periods.
     chosen = filter_col.multiselect(
         "Category", cat.CATEGORIES, key="tx_categories", placeholder="All categories",
         format_func=str.capitalize,
@@ -730,10 +607,7 @@ def _transactions_table(window: pd.DataFrame) -> None:
     )
 
 
-# --- Page ----------------------------------------------------------------
-
 def render() -> None:
-    """Sidebar: statements going in. Main page: what they say."""
     if themes.apply_theme(themes.saved_theme()):
         st.rerun()
     st.html(
@@ -747,7 +621,7 @@ def render() -> None:
         return
 
     directory = STATEMENTS_DIR
-    Path(directory).mkdir(exist_ok=True)  # a fresh copy has none: it's gitignored
+    Path(directory).mkdir(exist_ok=True)
     st.sidebar.header("Tally Up", anchor=False)
     uploads = st.sidebar.file_uploader(
         "Add statements",
@@ -757,7 +631,7 @@ def render() -> None:
         "and filed by institution. Overlapping downloads are fine — duplicate "
         "rows are dropped.",
     )
-    status_area = st.sidebar.container()  # filled once the statements are read
+    status_area = st.sidebar.container()
     with st.sidebar:
         _bank_picker(chosen)
         _theme_picker()
@@ -775,6 +649,7 @@ def render() -> None:
 
     mapping = cat.load_categories()
     keyed = cat.add_merchant_keys(df)
+    # Untagged spending belongs to no pie slice, so nothing renders until every merchant is tagged.
     if _tagging_panel(keyed, mapping):
         with st.expander("Saved tags"):
             _tag_editor(mapping)
@@ -853,8 +728,6 @@ def render() -> None:
         _tag_editor(mapping)
 
 
-# Streamlit runs this file as __main__ on every interaction; the guard keeps the
-# module importable so its chart builders can be rendered and inspected outside
-# the browser (see CLAUDE.md on verifying the GUI).
+# Guarded so tests can import the chart builders without rendering the page.
 if __name__ == "__main__":
     render()

@@ -1,9 +1,3 @@
-"""Colour themes for the browser app, and remembering which one was picked.
-
-Each theme has a light and a dark version; the browser picks between them. The
-choice is kept in ``settings.json`` next to the app, so it survives a restart.
-"""
-
 from __future__ import annotations
 
 from streamlit import config
@@ -12,13 +6,12 @@ import settings
 
 DEFAULT_THEME = "Clay"
 
-# Streamlit's theme options, in the order the colours are listed below.
 _OPTIONS = (
-    "backgroundColor",  # the page
-    "secondaryBackgroundColor",  # cards and input boxes
+    "backgroundColor",
+    "secondaryBackgroundColor",
     "textColor",
     "borderColor",
-    "primaryColor",  # the accent: bars, selected buttons, active tab
+    "primaryColor",
     "sidebar.backgroundColor",
     "sidebar.secondaryBackgroundColor",
     "sidebar.textColor",
@@ -90,7 +83,6 @@ THEMES = {
 
 
 def saved_theme() -> str:
-    """The remembered theme, or the default if there isn't a usable one."""
     name = settings.load().get("theme")
     return name if name in THEMES else DEFAULT_THEME
 
@@ -100,12 +92,7 @@ def save_theme(name: str) -> None:
 
 
 def apply_theme(name: str) -> bool:
-    """Put a theme's colours into Streamlit's settings. True if anything changed.
-
-    The page is sent its colours just before the script runs, so a change shows
-    on the next run: call ``st.rerun()`` when this returns True. Streamlit's public
-    ``st.set_option`` refuses theme options, hence its internal ``config`` module.
-    """
+    # st.set_option refuses theme options, hence Streamlit's internal config module.
     changed = False
     for mode, colors in THEMES[name].items():
         for option, color in zip(_OPTIONS, colors):

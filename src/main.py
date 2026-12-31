@@ -1,17 +1,3 @@
-"""Tally Up — turn bank/card CSV exports into spending & income pie charts.
-
-Usage:
-    python src/main.py                          # summary + charts for week, month, and year
-    python src/main.py --period month           # just one period's charts
-    python src/main.py --period month --as-of 2026-06-15   # a past period (June)
-    python src/main.py --retag "COSTCO"         # re-tag one merchant
-
-Drop your Chase/Capital One/Amex CSV exports into the statements/ folder (any filenames;
-overlapping downloads are fine — duplicates are removed). The app reads them all, asks
-you to categorize any new merchant once, remembers your choices, prints a week/month/year
-summary with next-upload hints, and saves pie charts under charts/.
-"""
-
 from __future__ import annotations
 
 import argparse
@@ -32,16 +18,9 @@ PERIODS = ("week", "month", "year")
 def period_bounds(
     anchor: pd.Timestamp, period: str
 ) -> tuple[pd.Timestamp, pd.Timestamp, str]:
-    """Calendar bounds of the week/month/year containing ``anchor``, plus a label.
-
-    Weeks are ISO 8601: Monday–Sunday, numbered 1–52/53 within their ISO year
-    (year-boundary days belong to the ISO year of their week, so the label uses
-    isocalendar()'s year, not the plain calendar year). Months and years are the
-    plain calendar ones. Everything is local datetime math — no clock, no network.
-    """
     day = anchor.normalize()
     if period == "week":
-        start = day - pd.Timedelta(days=day.dayofweek)  # back to Monday
+        start = day - pd.Timedelta(days=day.dayofweek)
         end = start + pd.Timedelta(days=6)
         iso = day.isocalendar()
         label = f"Week {iso.week}, {iso.year}"
@@ -49,7 +28,7 @@ def period_bounds(
         start = day.replace(day=1)
         end = start + pd.offsets.MonthEnd(1)
         label = day.strftime("%B %Y")
-    else:  # year
+    else:
         start = day.replace(month=1, day=1)
         end = day.replace(month=12, day=31)
         label = str(day.year)
@@ -95,12 +74,8 @@ def main() -> int:
         print(f"No transactions found in '{args.dir}/'. Drop some bank CSV exports in and retry.")
         return 1
 
-    # Categorize everything first so a --retag prompt is handled and tags are saved,
-    # then slice the window for charting.
     df, stats = categorize(df, path=CATEGORIES_FILE, retag=args.retag)
 
-    # The charted period is the calendar week/month/year containing the anchor:
-    # the latest transaction, or --as-of if given.
     if args.as_of:
         try:
             anchor = pd.Timestamp(args.as_of)
@@ -110,7 +85,6 @@ def main() -> int:
     else:
         anchor = df["date"].max()
 
-    # --- Run header --------------------------------------------------------
     files_by_account = df.groupby("account")["source_file"].nunique().sort_index()
     account_counts = ", ".join(f"{acct}: {n}" for acct, n in files_by_account.items())
     print()
@@ -126,11 +100,6 @@ def main() -> int:
     _print_summary(df, anchor)
     _print_next_uploads(df)
 
-    # --- Charts: one section per requested period, one chart set per account
-    # (a debugging aid — may be removed later) plus the combined "total" set,
-    # each in its own folder under charts/. Detailed category/source breakdowns
-    # only print for a single-period run; --period all keeps it to one line per
-    # slice so the output stays scannable.
     chart_periods = list(PERIODS) if args.period == "all" else [args.period]
     verbose = args.period != "all"
     for period in chart_periods:
@@ -160,34 +129,21 @@ def main() -> int:
 
 
 def flows(df: pd.DataFrame) -> tuple[float, float]:
-    """Accrual (income, spending) for a window.
-
-    Spending counts the moment it happens on any account (a card swipe is money
-    out right then); paying the card off is an internal transfer, ignored on
-    both sides. A refund lowers spending in the period it arrives, so "spent" can
-    go negative. Income is checking inflows only, minus debit card refunds.
-
-    Income includes transfers received; ``transfers_received`` gives that part.
-    """
-    ccp = df["category"] == "credit card payment"
+    is_card_payment = df["category"] == "credit card payment"
     income = df.loc[~df["is_outflow"] & ~df["on_card"], "amount"].sum()
-    spent = -df.loc[(df["is_outflow"] & ~ccp) | is_refund(df), "amount"].sum()
+    spent = -df.loc[(df["is_outflow"] & ~is_card_payment) | is_refund(df), "amount"].sum()
     return income, spent
 
 
 def transfers_received(df: pd.DataFrame) -> float:
-    """Dollars received from people in a window, already part of ``flows``' income."""
     return df.loc[is_transfer_in(df), "amount"].sum()
 
 
 def refund_total(df: pd.DataFrame) -> float:
-    """Dollars refunded in a window, already subtracted from ``flows``' "spent"."""
     return df.loc[is_refund(df), "amount"].sum()
 
 
 def _print_summary(df: pd.DataFrame, anchor: pd.Timestamp) -> None:
-    """Print spending / income / net for the week, month, and year
-    containing the anchor date."""
     print(f"\nSummary (as of {anchor.date()}):")
     for period in PERIODS:
         start, end, label = period_bounds(anchor, period)
@@ -220,33 +176,6 @@ def upload_status(
     today: pd.Timestamp | None = None,
     accounts: list[str] | None = None,
 ) -> dict:
-    """Work out, bank by bank, which whole calendar months are still missing.
-
-    Each account is judged by its own newest transaction, so an up-to-date bank
-    can't hide a gap in another. Files may cover any date range; months are just
-    the unit suggested for the next download. Only complete months after the
-    newest transaction's month count as missing, never the current one, which
-    hasn't finished.
-
-    The newest transaction's own month is ambiguous: if it stops before the last
-    day, either the download ended early or nothing happened afterwards, and the
-    CSV looks the same. So it isn't counted as missing, but it's returned as
-    ``maybe_partial`` and the suggested range starts there, since downloading it
-    again is harmless (duplicates are removed on load).
-
-    ``accounts`` limits the report to the banks the user chose, and lists a
-    chosen bank with no statements yet as ``none_yet``; None reports every bank
-    that has data. Statements from a bank left out are still counted everywhere
-    else, they just get no reminders.
-
-    Comparing against today is the one place the app reads the system clock.
-    ``today`` overrides it for testing.
-
-    Returns ``current_label`` and ``accounts``, which maps each account to
-    ``missing`` (a (label, start, end) per month), ``maybe_partial`` ((label,
-    newest date) or None) and ``download`` ((first day, last day) to fetch next,
-    or None when nothing is needed).
-    """
     today = (pd.Timestamp.today() if today is None else pd.Timestamp(today)).normalize()
     current_start, _, current_label = period_bounds(today, "month")
     newest_by_account = df.groupby("account")["date"].max()
@@ -266,7 +195,6 @@ def upload_status(
 
 
 def _account_status(newest: pd.Timestamp, current_start: pd.Timestamp) -> dict:
-    """One account's entry in ``upload_status``."""
     newest_start, newest_end, newest_label = period_bounds(newest, "month")
 
     missing = []
@@ -276,9 +204,9 @@ def _account_status(newest: pd.Timestamp, current_start: pd.Timestamp) -> dict:
         missing.append((label, start, end))
         start = end + pd.Timedelta(days=1)
 
-    maybe_partial = None
-    if newest < newest_end and newest_start < current_start:
-        maybe_partial = (newest_label, newest)
+    stops_early = newest < newest_end
+    month_is_over = newest_start < current_start
+    maybe_partial = (newest_label, newest) if stops_early and month_is_over else None
 
     download = None
     if missing or maybe_partial:
@@ -293,11 +221,6 @@ def _account_status(newest: pd.Timestamp, current_start: pd.Timestamp) -> dict:
 
 
 def unchosen_accounts(df: pd.DataFrame, chosen: list[str] | None) -> list[str]:
-    """Supported banks with statements loaded that the user didn't choose.
-
-    Their transactions still count; this is only so the front ends can offer to
-    add them, instead of silently giving them no upload reminders.
-    """
     if chosen is None:
         return []
     present = set(df["account"])
@@ -305,7 +228,6 @@ def unchosen_accounts(df: pd.DataFrame, chosen: list[str] | None) -> list[str]:
 
 
 def upload_messages(status: dict) -> list[str]:
-    """``upload_status`` as one line per bank, shared by the terminal and browser."""
     lines = []
     for account, st in status["accounts"].items():
         if st.get("none_yet"):
@@ -314,7 +236,6 @@ def upload_messages(status: dict) -> list[str]:
         parts = []
         if st["missing"]:
             names = [label for label, _start, _end in st["missing"]]
-            # Name a few months; summarize a long gap so it can't flood the page.
             listed = ", ".join(names) if len(names) <= 6 else f"{names[0]} through {names[-1]}"
             parts.append(f"missing {listed}.")
         else:
@@ -334,7 +255,6 @@ def upload_messages(status: dict) -> list[str]:
 
 
 def _print_next_uploads(df: pd.DataFrame) -> None:
-    """Tell the user which months their next CSV downloads should cover."""
     chosen = settings.saved_accounts(list(loader.SUPPORTED_ACCOUNTS))
     print()
     for line in upload_messages(upload_status(df, accounts=chosen)):
@@ -354,12 +274,6 @@ def _render_chart_set(
     period_label: str,
     verbose: bool = True,
 ) -> None:
-    """Build the spending + income pies for one slice of the data.
-
-    Charts the true range of data present in the slice, not the requested
-    window bounds — so a half-empty window never looks full on the PNG itself.
-    ``verbose`` prints full category/source breakdowns; otherwise one line.
-    """
     if df.empty:
         print(f"  {label}: no transactions")
         return
@@ -375,7 +289,6 @@ def _render_chart_set(
         out_path=str(out_dir / f"spending_{period}.png"),
         slice_label=slice_label,
     )
-    # Income: inflows grouped by source (merchant), a separate pie.
     income_saved, income_breakdown = build_income_pie(
         df,
         period_label=period_label,
