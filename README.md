@@ -30,8 +30,27 @@ their category, and card purchases count on the day you swipe.
 
 ## How to run it
 
-You need [Python 3.11+](https://www.python.org/downloads/). Run these commands once, from a
-terminal:
+### On a Mac
+
+1. Install [Python 3.11+](https://www.python.org/downloads/).
+2. Open **Terminal** and paste the command below. If your Mac offers to install developer
+   tools, click **Install**, then paste the command again.
+
+   ```bash
+   git clone https://github.com/Qussai03/My-Financial-Tracker.git ~/"Financial Tracker" && open ~/"Financial Tracker"
+   ```
+
+3. In the folder that opens, double-click **Start Financial Tracker**. The first start takes a
+   minute or two to set up, then the app opens in your browser. Keep the Terminal window open
+   while you use it; close it to stop the app.
+
+From then on, double-click **Start Financial Tracker** whenever you want to use the app.
+**Updates:** when a new version is out, it shows what's new and asks before installing it.
+Updates never touch your statements, tags or settings.
+
+### On Windows or Linux
+
+Install Python 3.11+ and git, then run these once:
 
 ```bash
 git clone https://github.com/Qussai03/My-Financial-Tracker.git financial-tracker
@@ -40,21 +59,10 @@ python3 -m venv .venv
 ./.venv/bin/python -m pip install -r requirements.txt
 ```
 
-Then, from the `financial-tracker` folder, start the app whenever you want to use it:
-
-```bash
-./.venv/bin/streamlit run src/app.py
-```
-
-It opens in your browser. Press `Ctrl+C` in the terminal to stop it.
+Start the app from the `financial-tracker` folder with
+`./.venv/bin/streamlit run src/app.py --server.address localhost --browser.gatherUsageStats false`
+(those two options keep it on your computer and turn off Streamlit's usage stats). On Windows,
+use `py` for `python3`, and `.venv\Scripts\` for `./.venv/bin/`. To update, run `git pull`.
 
 **Prefer the terminal?** Put your CSVs in `statements/` and run `./.venv/bin/python src/main.py`.
-It asks you to tag new merchants, prints the same summary, and saves charts to `charts/`. Add
-`--help` to see every option.
-
-**Windows:** use `py -m venv .venv`, and `.venv\Scripts\python` (or `.venv\Scripts\streamlit`)
-in place of `./.venv/bin/python`.
-
-**Privacy:** Streamlit lets other devices on your network open the app and sends Streamlit
-anonymous usage stats. To keep the app on this computer and turn the stats off, add
-`--server.address localhost --browser.gatherUsageStats false` to the run command.
+It prints the same summary and saves charts to `charts/`. Add `--help` to see every option.
