@@ -40,7 +40,11 @@ PERIOD_LABELS = {"week": "Week", "month": "Month", "year": "Year"}
 # shows the bars alone.
 SHOW_DONUT = True
 
-st.set_page_config(page_title="Tally Up", page_icon="💸", layout="wide")
+# The browser tab shows the Tally Up logo; the path is relative to this file, so it
+# works whichever folder the app was started from.
+st.set_page_config(
+    page_title="Tally Up", page_icon=str(Path(__file__).parent / "icon.png"), layout="wide"
+)
 
 # Colours live in themes.py, fonts in .streamlit/config.toml. This covers the rest:
 # a readable page width, and how the cards look and stack.
