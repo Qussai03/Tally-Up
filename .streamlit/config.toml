@@ -3,6 +3,9 @@
 [client]
 toolbarMode = "viewer"  # hides the Deploy button
 
+[server]
+showEmailPrompt = false
+
 [theme]
 font = "-apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif"
 headingFont = "-apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif"
