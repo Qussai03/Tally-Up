@@ -1,9 +1,17 @@
 # Financial Tracker
 
-Turn your bank's CSV exports into a clear picture of where your money goes: a spending chart
-by category, an income chart by source, and spent / income / net for any week, month or year.
-It works with **Chase** checking, **Capital One** and **Amex** cards, and runs entirely on
-your own computer. Your statements are never uploaded anywhere.
+Financial Tracker turns your bank statements into a clear picture of where your money goes.
+See your spending by category, your income by source, and what you spent, earned and saved
+in any week, month or year. Everything runs on your own computer, and your statements are
+never uploaded anywhere.
+
+## Supported banks and cards
+
+| Institution | Account type | Notes |
+| --- | --- | --- |
+| Chase | Checking | |
+| Capital One | Credit card | Includes Discover cards moved to Capital One |
+| American Express | Credit card | Use the detailed CSV export |
 
 ## How to use it
 
@@ -11,7 +19,7 @@ your own computer. Your statements are never uploaded anywhere.
    You can change them later under **Your banks** in the sidebar.
 2. **Download your transactions as CSV** from each bank's website (look for *Download
    activity*). Any date range works, and overlapping downloads are fine because duplicates
-   are removed. For Amex, choose the detailed export: the minimal one can't be recognized.
+   are removed.
 3. **Upload them** in the sidebar. Each file is recognized and filed automatically.
 4. **Tag new merchants once.** Choose a category for each store you haven't seen before. The
    app remembers your answers and never guesses a category for you.
