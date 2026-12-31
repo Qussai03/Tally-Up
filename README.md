@@ -7,11 +7,9 @@ never uploaded anywhere.
 
 ## Supported banks and cards
 
-| Institution | Notes |
-| --- | --- |
-| Chase | |
-| Capital One | Includes Discover cards moved to Capital One |
-| American Express | Use the detailed CSV export |
+- Chase
+- Capital One
+- American Express
 
 ## How to use it
 
@@ -19,7 +17,7 @@ never uploaded anywhere.
    You can change them later under **Your banks** in the sidebar.
 2. **Download your transactions as CSV** from each bank's website (look for *Download
    activity*). Any date range works, and overlapping downloads are fine because duplicates
-   are removed.
+   are removed. For American Express, choose the detailed export.
 3. **Upload them** in the sidebar. Each file is recognized and filed automatically.
 4. **Tag new merchants once.** Choose a category for each store you haven't seen before. The
    app remembers your answers and never guesses a category for you.
