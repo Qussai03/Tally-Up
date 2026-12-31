@@ -316,15 +316,10 @@ def _bank_setup() -> None:
 
     Shown instead of everything else until a choice is saved, so a new user
     starts from their own banks. The picks live in ``session_state`` until
-    Continue, so clicking around doesn't save a half-made choice. Banks that
-    already have a folder of statements start out picked, so someone upgrading
-    with data in place only has to confirm.
+    Continue, so clicking around doesn't save a half-made choice. Nothing starts
+    out picked: the choice is the user's to make.
     """
-    if "bank_draft" not in st.session_state:
-        root = Path(STATEMENTS_DIR)
-        folders = {p.name for p in root.iterdir() if p.is_dir()} if root.is_dir() else set()
-        st.session_state["bank_draft"] = {name for name in _supported() if name in folders}
-    picked = st.session_state["bank_draft"]
+    picked = st.session_state.setdefault("bank_draft", set())
     st.title("Welcome to Financial Tracker", anchor=False)
     st.write(
         "Which banks and cards do you use? Click each one, then continue. "
