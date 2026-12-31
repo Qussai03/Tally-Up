@@ -27,7 +27,7 @@ import settings  # noqa: E402
 
 FAKE_STATEMENTS = ROOT / "tests" / "fake_statements"
 TAGS = {
-    "QFC": "groceries",
+    "GROCERLY": "groceries",
     "ACME CORP": "other",
     "ZELLE": "transfers",
     "VENMO": "transfers",
@@ -90,7 +90,7 @@ class PipelineTest(unittest.TestCase):
     def test_amex_purchase_is_spending(self):
         df = load("amex_basic")  # exported as positive, name cut at 20 characters
         self.assertEqual(set(df["account"]), {"American Express"})
-        self.assertEqual(df["merchant"].tolist(), ["ACME CAF SEATTLE"])
+        self.assertEqual(df["merchant"].tolist(), ["ACME CAF SPRINGFIELD"])
         self.check(df, spent=20, income=0)
 
     def test_amex_payment_is_ignored(self):
@@ -182,12 +182,12 @@ class MerchantNameTest(unittest.TestCase):
 
 class SuggestionTest(unittest.TestCase):
     def test_shared_brand_is_suggested(self):
-        tags = {"IKEA SEATTLE": "retail"}
-        self.assertEqual(categorizer.suggest("IKEA RENTON", tags), ("IKEA SEATTLE", "IKEA"))
+        tags = {"IKEA SPRINGFIELD": "retail"}
+        self.assertEqual(categorizer.suggest("IKEA SHELBYVILLE", tags), ("IKEA SPRINGFIELD", "IKEA"))
 
     def test_shared_city_is_not_suggested(self):
-        tags = {"SEATTLE CITY LIGHT": "electricity", "ACME CAFE SEATTLE": "dining"}
-        self.assertIsNone(categorizer.suggest("SEATTLE MONORAIL", tags))
+        tags = {"SPRINGFIELD CITY POWER": "electricity", "ACME CAFE SPRINGFIELD": "dining"}
+        self.assertIsNone(categorizer.suggest("SPRINGFIELD MONORAIL", tags))
 
 
 class ChartColorsTest(unittest.TestCase):

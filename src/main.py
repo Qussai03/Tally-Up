@@ -4,7 +4,7 @@ Usage:
     python src/main.py                          # summary + charts for week, month, and year
     python src/main.py --period month           # just one period's charts
     python src/main.py --period month --as-of 2026-06-15   # a past period (June)
-    python src/main.py --retag "QFC"            # re-tag one merchant
+    python src/main.py --retag "COSTCO"         # re-tag one merchant
 
 Drop your Chase/Capital One/Amex CSV exports into the statements/ folder (any filenames;
 overlapping downloads are fine — duplicates are removed). The app reads them all, asks

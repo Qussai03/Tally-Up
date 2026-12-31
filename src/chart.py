@@ -47,7 +47,7 @@ _OTHER_SOURCES_COLOR = (0.6, 0.6, 0.6)
 _TRANSFERS_LABEL = "Transfers"  # same color as the spending category
 
 # Person-to-person transfer services fragment into a slice per name + txn id
-# (e.g. "ZELLE PAYMENT FROM TALA DABABNA BACTX..."). Collapse each service to a
+# (e.g. "ZELLE PAYMENT FROM JANE DOE BACXXXX..."). Collapse each service to a
 # single named source so the income view shows "Zelle", not individual people.
 _TRANSFER_SOURCES = {
     "ZELLE": "Zelle",

@@ -39,12 +39,12 @@ CATEGORIES_FILE = "categories.json"
 # Payment-processor prefixes that sit in front of the real merchant name.
 _PROCESSOR_PREFIX = re.compile(r"^(SQ \*|TST\*\s?|CTLP\*|SP \*?|PY \*|GDP[*=]|UEP\*|PAR\*|MED\*|WL \*)")
 
-# Phone numbers: 800-950-1292, 206-9230534, 2063985346.
+# Phone numbers: 800-555-0199, 312-5550147, 3125550147.
 _PHONE = re.compile(r"\b\d{3}-?\d{3}-?\d{4}\b")
 
 
 def _is_id_token(tok: str) -> bool:
-    """True for store numbers / transaction ids: "478", "M2967", "T-0637", "JPM99CJFG08Y".
+    """True for store numbers / transaction ids: "478", "M1234", "T-0000", "JPM00AB12CD3".
 
     Short mixed tokens like "5TH" or "42ND" are kept — they're part of names.
     """
@@ -61,8 +61,8 @@ def normalize(description: str) -> str:
     Strips the noisy bits (dates, phone numbers, store numbers, transaction ids,
     ACH "PPD/WEB ID" trailers, processor prefixes, state codes, apostrophes)
     while keeping distinct merchants distinct — "COSTCO GAS" and "COSTCO WHSE"
-    stay separate. Keys still carry trailing location words ("IKEA SEATLE
-    RENTON"); that's fine because saved keys match by word-prefix (see
+    stay separate. Keys still carry trailing location words ("IKEA CAFE
+    SPRINGFIELD"); that's fine because saved keys match by word-prefix (see
     ``resolve``), so a saved "IKEA" covers every IKEA variant.
     """
     s = description.upper()
@@ -91,8 +91,8 @@ def resolve(key: str, mapping: dict[str, str]) -> str | None:
     """Return the saved key that covers ``key``, or None.
 
     A saved key covers ``key`` if it is a whole-word prefix of it: "IKEA" covers
-    "IKEA SEATLE REST RENTON", "AMAZON" covers "AMAZON.COM", but "QFC" does not
-    cover "QFCX". The longest covering key wins, so "COSTCO GAS" beats "COSTCO".
+    "IKEA CAFE SPRINGFIELD", "AMAZON" covers "AMAZON.COM", but "TARGET" does not
+    cover "TARGETX". The longest covering key wins, so "COSTCO GAS" beats "COSTCO".
     """
     best = None
     for saved in mapping:
@@ -103,7 +103,7 @@ def resolve(key: str, mapping: dict[str, str]) -> str | None:
 
 
 def _common_prefix(a: str, b: str) -> str:
-    """Longest whole-word prefix shared by ``a`` and ``b`` ("IKEA SEATLE" for the IKEA pair)."""
+    """Longest whole-word prefix shared by ``a`` and ``b`` ("IKEA CAFE" for "IKEA CAFE NORTH" and "IKEA CAFE SOUTH")."""
     n = 0
     while n < min(len(a), len(b)) and a[n] == b[n]:
         n += 1
@@ -122,9 +122,9 @@ def suggest(key: str, mapping: dict[str, str]) -> tuple[str, str] | None:
     No suggestion when the saved keys under that prefix disagree on category
     ("COSTCO GAS" = gas, "COSTCO WHSE" = groceries): the brand alone doesn't
     say which, and accepting would generalize one of them to the whole brand.
-    Nor when all they share is a place: "SEATTLE MONORAIL" and "SEATTLE CITY
-    LIGHT" are unrelated. A place is recognized by other saved keys ending in it
-    ("ARTHURS SEATTLE"), since banks put the city last.
+    Nor when all they share is a place: "SPRINGFIELD MONORAIL" and "SPRINGFIELD
+    CITY POWER" are unrelated. A place is recognized by other saved keys ending in it
+    ("ACME DINER SPRINGFIELD"), since banks put the city last.
     """
     best = None
     for saved in mapping:

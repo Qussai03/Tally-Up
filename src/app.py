@@ -247,7 +247,7 @@ def _tag_editor(mapping: dict[str, str]) -> None:
     """Let the user fix or delete saved tags — the GUI's answer to ``--retag``."""
     st.caption(
         f"{len(mapping)} merchants. A tag applies to every merchant starting with its key, so `IKEA` covers "
-        "`IKEA SEATLE REST RENTON`. Shorten a key to cover more; delete a row to "
+        "`IKEA CAFE SPRINGFIELD`. Shorten a key to cover more; delete a row to "
         "be asked about that merchant again."
     )
     table = pd.DataFrame(

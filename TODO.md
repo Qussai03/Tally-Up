@@ -69,7 +69,7 @@ Roughly in dependency order.
       `categories.json`.
 - [x] **Discover credit-card support**: header-based format detection, amounts flipped to
       the canonical sign convention, de-dup safe without a Balance column, merchant keys
-      shared with Chase (`QFC` etc. reuse existing tags).
+      shared with Chase (`COSTCO` etc. reuse existing tags).
 - [x] Chase checking pipeline: drop CSVs in `statements/`, overlapping downloads de-duped.
 - [x] Manual, remembered categorization (`categories.json`, `--retag`).
 - [x] Rolling week/month/year windows with `--as-of` anchoring.

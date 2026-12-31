@@ -158,7 +158,7 @@ def _load_one(path: Path) -> pd.DataFrame:
     out["description"] = raw[desc_col].str.strip()
     if account == "American Express":
         # Fixed-width: 20 characters of name, 20 of city, then the state. A long
-        # name runs straight into the city ("COMET TASEATTLE"), so split them.
+        # name runs straight into the city ("ACME BAR AND GRILL CSPRINGFIELD"), so split them.
         out["description"] = out["description"].str.replace(
             r"^(.{20})(?=.{20}[A-Z]{2}$)", r"\1 ", regex=True
         )
